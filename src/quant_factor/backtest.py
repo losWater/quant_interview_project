@@ -13,7 +13,7 @@ from quant_factor.config import load_config
 
 
 # 交易成本按换手率扣除，包括买卖佣金、卖出印花税和滑点。
-# 这里把成本抽成独立函数，是因为成本假设是面试/研究里必问的问题；
+# 这里把成本抽成独立函数，是因为成本假设是研究复盘里常见的问题；
 # 后续做成本敏感性测试时，也能直接复用这套计算方式。
 def transaction_cost(
     turnover: float,

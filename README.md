@@ -1,20 +1,33 @@
-# Quant Factor Project
+# Quant Factor Research
 
-多因子选股与严谨回测项目。目标不是追求夸张收益，而是建立一条可复现、可解释、能主动讨论风险和偏差的量化研究流程。
+一个用 Python 写的日频多因子研究和回测项目。项目目前以美股数据为主，保留了 A 股数据源适配代码，方便后续替换市场或数据接口。
 
-当前项目使用美股日频数据作为主线，A 股数据适配代码仍保留。原始项目指南只保留在本地，不上传 Git。
+这个仓库主要关注三件事：
 
-## 核心结论
+- 数据、因子、回测和报告能按固定流程重跑
+- 回测里明确处理交易成本和信号延迟
+- 结果里保留样本外、年度、参数和成本敏感性检查
 
-当前配置：
+这不是交易建议，也不是一个已经可以直接实盘的策略。
 
-- 股票池：`config.yaml` 中手动配置的 20 只美股
-- 时间区间：2018-01-01 到 2023-12-31
+## 当前设置
+
 - 数据源：`yfinance`
-- 因子：`momentum`、`reversal`、`volatility`、`ma_deviation`
-- 策略：按 `momentum` 月度调仓，选前 20%，等权持有
-- 成本：买卖佣金、滑点，当前无美股印花税
-- 基准：`SPY`、20 只股票等权买入并持有
+- 股票池：`config.yaml` 中的 20 只美股
+- 时间区间：2018-01-01 到 2023-12-31
+- 调仓频率：月度
+- 选股规则：按 `momentum` 因子选前 20%，等权持有
+- 交易成本：买卖佣金 + 滑点
+- 基准：`SPY` 和当前股票池等权买入持有
+
+当前实现的因子：
+
+- `momentum`：过去 N 日收益率
+- `reversal`：短期收益率取反
+- `volatility`：过去 N 日收益波动率
+- `ma_deviation`：收盘价相对移动均线的偏离
+
+## 结果摘要
 
 完整样本表现：
 
@@ -24,29 +37,20 @@
 | SPY | 0.9554 | 0.1185 | 0.6519 | -0.3372 |
 | equal_weight_universe | 2.3805 | 0.2256 | 0.9996 | -0.2913 |
 
-样本内 / 样本外表现：
+样本内 / 样本外：
 
 | sample | total_return | annualized_return | sharpe_ratio | max_drawdown |
 |---|---:|---:|---:|---:|
 | 2018-2021 in-sample | 3.3184 | 0.4416 | 1.5486 | -0.2783 |
 | 2022-2023 out-of-sample | 0.3199 | 0.1498 | 0.6686 | -0.3054 |
 
-关键观察：
+几个需要注意的点：
 
-- 策略在完整样本中跑赢 `SPY` 和等权股票池。
-- 样本外表现明显弱于样本内，这是过拟合风险信号，不能忽略。
-- 2022 年策略表现为负，说明策略不是每年都有效。
-- 成本提高到 3 倍后策略仍为正，但收益和夏普下降。
-- 动量窗口 20、40、60 天都有较好结果，10 天窗口明显较弱。
-- 持仓贡献靠前的股票包括 `NFLX`、`NVDA`、`LLY`、`META`、`AAPL`，收益仍有集中风险。
-
-## 项目范围
-
-- 市场：美股，初始股票池使用 `config.yaml` 中的手动股票列表
-- 频率：日频
-- 数据源：默认使用 `yfinance`；A 股适配代码仍保留 AkShare 支持
-- 方法：因子构造、RankIC 检验、分组回测、含成本策略回测、绩效评估、稳健性检查
-- 工程目标：配置集中管理、源码模块化、单元测试、结果可复现
+- 完整样本里策略跑赢了 `SPY` 和股票池等权基准。
+- 样本外表现明显弱于样本内，说明不能只看完整样本结果。
+- 2022 年策略为负收益，策略并不是每一年都有效。
+- 成本提高后收益和夏普会下降，交易成本不能省略。
+- 当前股票池较小，结果可能受到样本选择影响。
 
 ## 项目结构
 
@@ -57,7 +61,6 @@
 │   ├── raw/
 │   └── processed/
 ├── docs/
-├── notebooks/
 ├── results/
 │   ├── figures/
 │   └── reports/
@@ -74,9 +77,9 @@
 └── tests/
 ```
 
-## 环境安装
+## 安装
 
-建议使用 Python 3.11。当前项目可以用 `uv` 管理本地虚拟环境：
+建议使用 Python 3.11。
 
 ```bash
 uv python install 3.11
@@ -85,79 +88,50 @@ source .venv/bin/activate
 uv pip install -r requirements-dev.txt
 ```
 
-## 一键复现
+也可以直接使用已有 Python 环境安装依赖：
 
-小样本 smoke run：
+```bash
+pip install -r requirements-dev.txt
+```
+
+## 运行
+
+先用少量股票确认流程能跑通：
 
 ```bash
 uv run python -m quant_factor.pipeline --limit 3
 ```
 
-完整股票池：
+跑完整配置：
 
 ```bash
 uv run python -m quant_factor.pipeline
 ```
 
-完整流程会依次运行：
+完整流程包括：
 
 ```text
 data -> factors -> evaluation -> backtest -> metrics -> robustness
 ```
 
-## 分阶段运行
-
-下载并清洗数据：
+也可以单独运行某一步：
 
 ```bash
 uv run python -m quant_factor.data_loader
-```
-
-也可以指定股票代码：
-
-```bash
-uv run python -m quant_factor.data_loader --symbols AAPL MSFT NVDA
-```
-
-计算因子：
-
-```bash
 uv run python -m quant_factor.factors
-```
-
-评估因子：
-
-```bash
 uv run python -m quant_factor.evaluation
-```
-
-运行含成本多头回测：
-
-```bash
 uv run python -m quant_factor.backtest
-```
-
-生成绩效报告：
-
-```bash
 uv run python -m quant_factor.metrics
-```
-
-运行稳健性检查：
-
-```bash
 uv run python -m quant_factor.robustness
 ```
 
-## 输出文件
+## 主要输出
 
-数据：
+数据文件：
 
-- `data/raw/universe_manual.csv`
-- `data/raw/prices/*.csv`
 - `data/processed/daily_prices.csv`
 - `data/processed/factors.csv`
-- `data/processed/download_failures.csv`，仅当个别股票下载失败时生成
+- `data/processed/download_failures.csv`
 
 因子评估：
 
@@ -167,7 +141,7 @@ uv run python -m quant_factor.robustness
 - `results/reports/group_nav.csv`
 - `results/figures/group_nav.png`
 
-回测与绩效：
+回测和绩效：
 
 - `results/reports/backtest_nav.csv`
 - `results/reports/backtest_target_weights.csv`
@@ -189,53 +163,52 @@ uv run python -m quant_factor.robustness
 - `results/reports/cost_sensitivity.csv`
 - `results/reports/momentum_window_sensitivity.csv`
 
-## 工程验证
-
-运行测试：
+## 测试
 
 ```bash
 uv run pytest -q
-```
-
-运行代码风格检查：
-
-```bash
 uv run ruff check .
 ```
 
-当前测试覆盖：
+当前测试主要覆盖：
 
-- 数据字段标准化、股票代码格式化、停牌过滤、去重
-- 因子按单只股票独立滚动计算
-- MAD 去极值和 z-score 标准化
-- T 日因子与未来收益的时间对齐
-- RankIC、IC 汇总、分组收益和分组净值
-- 回测调仓日、选股、换手率、成本、信号延迟和旧持仓替换
-- SPY 和等权股票池基准对齐
-- 样本内外、年度表现、成本敏感性和参数敏感性
+- 数据字段标准化和股票代码格式化
+- 停牌过滤、重复数据处理、下载失败记录
+- 因子按股票独立滚动计算
+- 去极值和标准化
+- 因子与未来收益的时间对齐
+- 回测调仓、换手率、成本和信号延迟
+- 基准净值、年度表现、样本内外和参数敏感性
 
-## 重要假设与局限
+## 设计细节
 
-- 当前股票池是手动挑选的 20 只美股，存在明显幸存者偏差和样本过小问题。
-- 结果不能视为可实盘交易结论，只能说明工程闭环和初步研究流程已经建立。
-- 当前回测使用日频 close-to-close 收益近似持仓收益，尚未建模开盘成交、盘口冲击和真实流动性。
-- 当前没有做行业、市值、风格中性化。
-- 当前没有接入财报、新闻、公告等事件数据。
-- 样本外表现明显弱于样本内，需要扩大股票池和时间范围继续验证。
+回测里做了一个比较保守的时间处理：
 
-## 后续计划
+- T 日收盘后计算因子并生成目标持仓
+- T+1 记录调仓成本
+- T+2 开始计算新持仓收益
 
-- 扩展美股股票池，降低 20 只股票样本过小带来的偶然性
-- 加入更多基准和风险暴露分析
-- 做行业/市值中性化或更完整的多因子组合
-- 增加单只股票最大权重、波动率控制或回撤控制
-- 在主线稳定后，再迭代异常事件类因子
+这样做会牺牲一部分看起来更好的收益，但能避免把信号生成日的收益算进策略里。
 
-## 开发记录
+项目里还会输出 `backtest_timing_audit.csv`，用于检查每次调仓的信号日、成本日和开始收益日是否按预期错开。
 
-完整开发过程见 [docs/development_log.md](docs/development_log.md)。
+## 局限
 
-辅助文档：
+目前这个版本仍然有不少简化：
 
-- [项目总结与面试讲稿](docs/project_summary.md)
-- [复现检查清单](docs/reproducibility_checklist.md)
+- 股票池只有 20 只，样本偏小。
+- 股票池是当前手动列表，存在幸存者偏差。
+- 没有做行业、市值或风格中性化。
+- 没有接入财报、新闻、公告等非价格数据。
+- 回测使用日频 close-to-close 收益近似，未建模真实盘口冲击和容量。
+- 样本外弱于样本内，后续需要更严格的滚动验证。
+
+## 后续方向
+
+- 扩大股票池，降低小样本影响
+- 使用历史成分股，减少幸存者偏差
+- 加入行业、市值和风格暴露分析
+- 尝试简单多因子组合
+- 增加持仓集中度、波动率目标或回撤控制
+
+更多开发记录见 [docs/development_log.md](docs/development_log.md)。

@@ -109,7 +109,7 @@ git status --short --ignored
 - `data/processed/`
 - `results/reports/`
 - `results/figures/`
-- 原始项目指南 `docs/量化项目分步指南.md`
+- 本地草稿和临时说明文档
 
 ## 当前已知局限
 
